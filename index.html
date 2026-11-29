@@ -18,6 +18,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font:13px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 button,select,input{font:inherit;color:inherit}
 .app{display:grid;grid-template-columns:var(--edw) 6px minmax(0,1fr);height:100vh}
+@media (min-width:1101px){html,body{overflow:hidden}}
 .app.collapsed .editor-col{visibility:hidden}
 .splitter{cursor:col-resize;background:var(--line);position:relative;touch-action:none}
 .splitter:hover,.splitter.drag{background:var(--accent)}
@@ -25,7 +26,7 @@ button,select,input{font:inherit;color:inherit}
 @media (max-width:1100px){.app{grid-template-columns:1fr!important;height:auto}.splitter{display:none}.editor-col{height:60vh}.right-col{height:100vh}}
 
 /* ---------- editor ---------- */
-.editor-col{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;background:var(--panel)}
+.editor-col{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:clip;background:var(--panel)}
 .bar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .editing{color:var(--muted);font-size:12px;margin-left:auto;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .code-wrap{flex:1;display:flex;min-height:0;font:12.5px/1.6 var(--mono)}
@@ -65,11 +66,14 @@ textarea#code:disabled{color:var(--muted)}
 .toolopts input[type=number]{width:4em}
 
 /* ---------- layers ---------- */
-.layers{width:330px;flex:none;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0}
+.layers{width:var(--lw,330px);flex:none;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0}
 .layers-head{display:flex;align-items:center;gap:5px;padding:8px 10px;border-bottom:1px solid var(--line)}
 .layers-head b{margin-right:auto;font-weight:600;white-space:nowrap}
 .layers-head button{padding:2px 6px;font-size:12px;white-space:nowrap}
-#layerList{list-style:none;margin:0;padding:0;overflow:auto;flex:1 1 140px;min-height:100px}
+#layerList{list-style:none;margin:0;padding:0;overflow:auto;flex:none;height:var(--lh,240px);min-height:60px}
+.vsplit{width:5px;flex:none;cursor:col-resize;background:var(--line);touch-action:none}
+.hsplit{height:5px;flex:none;cursor:row-resize;background:var(--line);touch-action:none}
+.vsplit:hover,.vsplit.drag,.hsplit:hover,.hsplit.drag{background:var(--accent)}
 #layerList li{--ind:0px;position:relative;display:flex;align-items:center;gap:7px;padding:5px 8px 5px calc(8px + var(--ind));
   border-bottom:1px solid var(--line);cursor:pointer;border-left:3px solid transparent;user-select:none}
 #layerList li:hover{background:#20232a}
@@ -98,7 +102,7 @@ textarea#code:disabled{color:var(--muted)}
 .layer-tools button{font-size:12px;padding:3px 7px}
 .layer-tools button.on{background:var(--clip);border-color:var(--clip);color:#fff}
 .layer-tools .sp{flex:1}
-.props{overflow:auto;flex:0 1 auto;max-height:58%;padding:6px 10px 10px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.props{overflow:auto;flex:1 1 0;min-height:0;padding:6px 10px 10px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .props details{border:1px solid var(--line);border-radius:7px;padding:4px 8px 6px;background:#1f2126}
 .props summary{cursor:pointer;color:var(--accent2);font-size:12px;padding:2px 0}
 .props details > .prow{margin-top:5px}
@@ -196,6 +200,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         <div class="zoom-chip" id="zoomChip" title="クリックで全体表示（Ctrl/⌘+0）">100%</div>
       </div>
 
+      <div class="vsplit" id="layerSplit" title="ドラッグでレイヤーパネルの幅を変更"></div>
       <aside class="layers">
         <div class="layers-head">
           <b>レイヤー</b>
@@ -205,6 +210,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
           <button id="addFolder" title="フォルダを追加（Ctrl/⌘+G で選択中のレイヤーをフォルダに入れる）">＋フォルダ</button>
         </div>
         <ul id="layerList"></ul>
+        <div class="hsplit" id="listSplit" title="ドラッグでレイヤー一覧と設定の高さを変更"></div>
         <div class="layer-tools">
           <button id="clipBtn" title="下のレイヤーでクリッピング（Ctrl/⌘+Alt+G）">クリッピング</button>
           <span class="sp"></span>
@@ -330,6 +336,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
         <button id="btnStill">現在のフレームをPNG</button>
         <button class="primary" id="btnZip">連番をZIPで書き出し</button>
         <button id="btnDir" title="Chrome / Edge のみ">連番をフォルダへ書き出し</button>
+        <button id="btnMp4" title="H.264 の MP4。透過できないため背景色の上に合成します">MP4で書き出し</button>
+        <div class="group" title="MP4 の設定（MP4 は透過できないため、背景色の上に合成します）">
+          <span>MP4背景</span><input type="color" id="mp4Bg" value="#000000">
+          <span>画質</span><select id="mp4Quality"><option value="0.07">軽量</option><option value="0.14" selected>標準</option><option value="0.3">高画質</option></select>
+          <span>繰り返し</span><input type="number" id="mp4Loops" value="1" min="1" max="200" style="width:4em">
+        </div>
         <button id="btnCancel" hidden>中止</button>
         <div class="progress"><i id="bar"></i></div>
         <span class="hint" id="status"></span>
@@ -770,11 +782,12 @@ void main() {
 const FS_FINAL = FS_PRE + `
 uniform sampler2D uSrc;
 uniform int uBlack;
+uniform vec3 uBg;
 out vec4 o;
 void main() {
   vec4 c = max(texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0), 0.0);
   c.a = min(c.a, 1.0);
-  if (uBlack == 1) o = vec4(min(c.rgb, 1.0), 1.0);
+  if (uBlack == 1) o = vec4(min(c.rgb + uBg * (1.0 - c.a), 1.0), 1.0);
   else o = c.a > 0.0 ? vec4(min(c.rgb / c.a, 1.0), c.a) : vec4(0.0);
 }`;
 
@@ -851,7 +864,7 @@ function initGL() {
   P.outline = fixedProgram(FS_OUTLINE, ['uSrc', 'uSize', 'uR', 'uCol']);
   P.blur = fixedProgram(FS_BLUR, ['uSrc', 'uSize', 'uDir', 'uSigma']);
   P.unpremul = fixedProgram(FS_UNPREMUL, ['uSrc']);
-  P.final = fixedProgram(FS_FINAL, ['uSrc', 'uBlack']);
+  P.final = fixedProgram(FS_FINAL, ['uSrc', 'uBlack', 'uBg']);
   gl.disable(gl.BLEND);
   gl.disable(gl.DEPTH_TEST);
 }
@@ -1847,10 +1860,11 @@ $('#bgColor').addEventListener('input', applyBg);
 
 /* ---------- エディタ／ビューポートの比率 ---------- */
 const UI_KEY = 'glsl-effect-exporter.ui';
-const ui = { edw: null, lastEdw: 480, tool: 'move' };
+const ui = { edw: null, lastEdw: 480, tool: 'move', lw: null, lh: null };
+const UI_FIELDS = ['brushColor', 'brushSize', 'brushOpacity', 'brushPressure', 'lassoMode', 'mp4Bg', 'mp4Quality', 'mp4Loops'];
 function loadUI() {
   try { Object.assign(ui, JSON.parse(localStorage.getItem(UI_KEY) || '{}')); } catch (_) {}
-  for (const id of ['brushColor', 'brushSize', 'brushOpacity', 'brushPressure', 'lassoMode']) {
+  for (const id of UI_FIELDS) {
     if (ui[id] === undefined) continue;
     const el = $('#' + id);
     if (el.type === 'checkbox') el.checked = !!ui[id]; else el.value = ui[id];
@@ -1858,9 +1872,41 @@ function loadUI() {
   $('#brushSizeN').value = $('#brushSize').value;
   $('#brushOpacityN').value = $('#brushOpacity').value;
   applyEditorWidth(ui.edw);
+  applyPanelSizes();
 }
+function applyPanelSizes() {
+  const st = $('#app').style;
+  if (ui.lw) st.setProperty('--lw', ui.lw + 'px'); else st.removeProperty('--lw');
+  if (ui.lh) st.setProperty('--lh', ui.lh + 'px'); else st.removeProperty('--lh');
+}
+/** 仕切りのドラッグ。onMove(dx, dy, start) で値を返すと保存される */
+function makeSplitter(el, begin, onMove) {
+  let drag = null;
+  el.addEventListener('pointerdown', e => {
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('drag');
+    drag = { x0: e.clientX, y0: e.clientY, start: begin() };
+  });
+  el.addEventListener('pointermove', e => {
+    if (!drag) return;
+    onMove(e.clientX - drag.x0, e.clientY - drag.y0, drag.start);
+    applyPanelSizes();
+  });
+  const end = () => { if (!drag) return; drag = null; el.classList.remove('drag'); saveUI(); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+makeSplitter($('#layerSplit'), () => $('.layers').getBoundingClientRect().width, (dx, dy, w0) => {
+  ui.lw = Math.round(Math.min(Math.max(220, w0 - dx), Math.max(260, window.innerWidth * 0.6)));
+});
+makeSplitter($('#listSplit'), () => $('#layerList').getBoundingClientRect().height, (dx, dy, h0) => {
+  const max = $('.layers').getBoundingClientRect().height - 140;
+  ui.lh = Math.round(Math.min(Math.max(60, h0 + dy), Math.max(80, max)));
+});
+$('#layerSplit').addEventListener('dblclick', () => { ui.lw = null; applyPanelSizes(); saveUI(); });
+$('#listSplit').addEventListener('dblclick', () => { ui.lh = null; applyPanelSizes(); saveUI(); });
 function saveUI() {
-  for (const id of ['brushColor', 'brushSize', 'brushOpacity', 'brushPressure', 'lassoMode']) {
+  for (const id of UI_FIELDS) {
     const el = $('#' + id);
     ui[id] = el.type === 'checkbox' ? el.checked : el.value;
   }
@@ -1918,7 +1964,7 @@ const bindPair = (r, n) => {
 };
 bindPair('#brushSize', '#brushSizeN');
 bindPair('#brushOpacity', '#brushOpacityN');
-['#brushColor', '#brushPressure', '#lassoMode'].forEach(id => $(id).addEventListener('change', saveUI));
+['#brushColor', '#brushPressure', '#lassoMode', '#mp4Bg', '#mp4Quality', '#mp4Loops'].forEach(id => $(id).addEventListener('change', saveUI));
 const brushSize = () => Math.max(1, +$('#brushSizeN').value || 8);
 function setBrushSize(v) { v = Math.min(500, Math.max(1, Math.round(v))); $('#brushSizeN').value = v; $('#brushSize').value = v; saveUI(); }
 
@@ -1934,7 +1980,15 @@ let op = null, spaceDown = false, hover = null;
 
 const toScreen = (ox, oy) => [view.left + ox * view.k, view.top + oy * view.k];
 const toOut = (mx, my) => [(mx - view.left) / view.k, (my - view.top) / view.k];
+// ペンタブ等でポインターが既に無効になっていても描画を止めない
+function capturePointer(e) { try { overlay.setPointerCapture(e.pointerId); } catch (_) {} }
+function clientToLocal(e) {
+  const r = previewEl.getBoundingClientRect();
+  return [e.clientX - r.left, e.clientY - r.top];
+}
 function localPoint(e) {
+  // offsetX はブラウザやアプリの拡大率が掛かっていても要素内の座標で返るので優先して使う
+  if (e.target === overlay && typeof e.offsetX === 'number') return [e.offsetX, e.offsetY];
   const r = previewEl.getBoundingClientRect();
   return [e.clientX - r.left, e.clientY - r.top];
 }
@@ -1985,6 +2039,19 @@ function paintTarget(forErase) {
   if (forErase) { setStatus('消しゴム・投げ縄消去は描画レイヤーを選んで使います'); return null; }
   return addPaintLayer();
 }
+function ancestorsOf(n) {
+  const out = [];
+  let loc = locate(n);
+  while (loc && loc.parent) { out.push(loc.parent); loc = locate(loc.parent); }
+  return out;
+}
+function cannotDrawReason(l) {
+  if (!l.visible) return '非表示のレイヤーには描けません（目のアイコンで表示してください）';
+  if (l.opacity <= 0) return '不透明度が 0% のレイヤーです';
+  const hidden = ancestorsOf(l).find(f => !f.visible || f.opacity <= 0);
+  if (hidden) return `フォルダ「${hidden.name}」が非表示のため描けません`;
+  return null;
+}
 function beginPaintEdit(l) {
   // コピーオンライト：元のキャンバスは取り消し用に残す
   checkpoint();
@@ -2008,7 +2075,8 @@ function strokeComposite(o) {
 function strokeTo(o, ox, oy, pressure) {
   const [x, y] = outToLocal(o.l, ox, oy);
   const scale = Math.max(1e-3, (o.l.sx + o.l.sy) / 2);
-  const w = Math.max(0.5, brushSize() * (o.usePressure ? pressure : 1) / scale);
+  const p = Math.min(1, Math.max(0, pressure));
+  const w = Math.max(0.5, brushSize() * (o.usePressure ? 0.15 + 0.85 * p : 1) / scale);
   const c = o.sctx;
   c.fillStyle = c.strokeStyle = o.eraser ? '#000' : $('#brushColor').value;
   if (!o.last) {
@@ -2044,26 +2112,30 @@ overlay.addEventListener('pointerdown', e => {
   hover = [mx, my];
   if (e.button === 1 || (e.button === 0 && (spaceDown || tool === 'hand'))) {
     e.preventDefault();
-    overlay.setPointerCapture(e.pointerId);
+    capturePointer(e);
     op = { type: 'pan', sx: e.clientX, sy: e.clientY, px: view.panX, py: view.panY };
     overlay.style.cursor = 'grabbing';
     return;
   }
-  if (e.button !== 0) return;
+  // ペンの消しゴム側（button 5）も受け付ける
+  const penEraser = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32) !== 0);
+  if (e.button !== 0 && !penEraser) return;
   if ((e.ctrlKey || e.metaKey) && tool === 'move') { pickRasterAt(mx, my); return; }
   const [ox, oy] = toOut(mx, my);
 
-  if (tool === 'pen' || tool === 'eraser') {
-    const l = paintTarget(tool === 'eraser');
+  if (tool === 'pen' || tool === 'eraser' || penEraser) {
+    const erasing = tool === 'eraser' || penEraser;
+    const l = paintTarget(erasing);
     if (!l) return;
-    if (!l.visible) { setStatus('非表示のレイヤーには描けません'); return; }
-    overlay.setPointerCapture(e.pointerId);
+    const why = cannotDrawReason(l);
+    if (why) { setStatus(why); return; }
+    capturePointer(e);
     const base = beginPaintEdit(l);
     const stroke = document.createElement('canvas');
     stroke.width = l.canvas.width; stroke.height = l.canvas.height;
     const sctx = stroke.getContext('2d');
     sctx.lineCap = 'round'; sctx.lineJoin = 'round';
-    op = { type: 'stroke', l, base, stroke, sctx, last: null, eraser: tool === 'eraser',
+    op = { type: 'stroke', l, base, stroke, sctx, last: null, eraser: erasing, needsComp: false,
       opacity: (+$('#brushOpacityN').value || 100) / 100,
       usePressure: $('#brushPressure').checked && e.pointerType !== 'mouse' };
     strokeTo(op, ox, oy, e.pressure || 0.5);
@@ -2071,12 +2143,12 @@ overlay.addEventListener('pointerdown', e => {
     return;
   }
   if (tool === 'lasso') {
-    overlay.setPointerCapture(e.pointerId);
+    capturePointer(e);
     op = { type: 'lasso', pts: [[ox, oy]], last: [mx, my] };
     return;
   }
   // 移動・変形ツール
-  overlay.setPointerCapture(e.pointerId);
+  capturePointer(e);
   const l = sel();
   if (isRaster(l) && l.visible) {
     const h = hitTest(l, mx, my);
@@ -2117,10 +2189,10 @@ overlay.addEventListener('pointermove', e => {
   if (op.type === 'stroke') {
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     for (const ev of (evs.length ? evs : [e])) {
-      const [px, py] = localPoint(ev);
+      const [px, py] = ev.target === overlay ? localPoint(ev) : clientToLocal(ev);
       strokeTo(op, ...toOut(px, py), ev.pressure || 0.5);
     }
-    strokeComposite(op);
+    op.needsComp = true;      // 合成は描画フレームごとに1回だけ
     return;
   }
   if (op.type === 'lasso') {
@@ -2182,6 +2254,7 @@ function applyScaleDrag(o, ox, oy, shift, alt) {
 function endPointer() {
   if (op) {
     if (op.type === 'stroke') {
+      if (op.needsComp) strokeComposite(op);
       schedulePaintSave(op.l);
       renderLayerList();
       scheduleSave();
@@ -2191,7 +2264,9 @@ function endPointer() {
       if (pts.length >= 3) {
         const mode = $('#lassoMode').value;
         const l = paintTarget(mode === 'erase');
-        if (l && l.visible) fillLasso(l, pts, mode);
+        const why = l && cannotDrawReason(l);
+        if (why) setStatus(why);
+        else if (l) fillLasso(l, pts, mode);
       }
     } else if (op.type !== 'pan') { refreshProps(); scheduleSave(); }
     op = null;
@@ -2202,6 +2277,8 @@ function endPointer() {
 }
 overlay.addEventListener('pointerup', endPointer);
 overlay.addEventListener('pointercancel', endPointer);
+overlay.addEventListener('lostpointercapture', () => { if (op && op.type !== 'pan') endPointer(); });
+overlay.addEventListener('contextmenu', e => e.preventDefault());
 overlay.addEventListener('pointerleave', () => { if (!op) hover = null; });
 overlay.addEventListener('auxclick', e => e.preventDefault());
 overlay.addEventListener('wheel', e => {
@@ -2211,7 +2288,13 @@ overlay.addEventListener('wheel', e => {
   zoomAt(Math.exp(-delta * 0.0018), mx, my);
 }, { passive: false });
 
+function syncOverlaySize() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.round(previewEl.clientWidth * dpr), h = Math.round(previewEl.clientHeight * dpr);
+  if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }
+}
 function drawOverlay() {
+  syncOverlaySize();
   const dpr = window.devicePixelRatio || 1;
   octx.setTransform(1, 0, 0, 1, 0, 0);
   octx.clearRect(0, 0, overlay.width, overlay.height);
@@ -2440,7 +2523,7 @@ function composeList(list, acc, ctx) {
   return acc;
 }
 
-function render(time, frame, dt) {
+function render(time, frame, dt, opaqueBg) {
   const s = S();
   const W = canvas.width, H = canvas.height;
   ensurePool(W, H);
@@ -2450,7 +2533,8 @@ function render(time, frame, dt) {
   gl.useProgram(P.final.prog);
   bindTex(0, acc.tex);
   gl.uniform1i(P.final.u.uSrc, 0);
-  gl.uniform1i(P.final.u.uBlack, s.blackBg ? 1 : 0);
+  gl.uniform1i(P.final.u.uBlack, opaqueBg || s.blackBg ? 1 : 0);
+  gl.uniform3f(P.final.u.uBg, ...(opaqueBg || [0, 0, 0]));
   drawTo(null);
   unbindAll();
   release(acc);
@@ -2469,6 +2553,7 @@ function tick(now) {
       elapsed += dt;
       if ($('#loop').checked) elapsed = ((elapsed % s.dur) + s.dur) % s.dur;
     }
+    if (op && op.type === 'stroke' && op.needsComp) { strokeComposite(op); op.needsComp = false; }
     if (playing || dirty) {
       render(s.start + elapsed, frameCounter++, dt);
       dirty = false;
@@ -2570,7 +2655,7 @@ const canvasBlob = () => new Promise((res, rej) =>
 let cancelReq = false;
 function setBusy(b) {
   exporting = b;
-  ['#btnStill', '#btnZip', '#btnDir'].forEach(id => { $(id).disabled = b || (id === '#btnDir' && !window.showDirectoryPicker); });
+  ['#btnStill', '#btnZip', '#btnDir', '#btnMp4'].forEach(id => { $(id).disabled = b || (id === '#btnDir' && !window.showDirectoryPicker); });
   $('#btnCancel').hidden = !b;
 }
 function setStatus(t) { $('#status').textContent = t; }
@@ -2630,6 +2715,76 @@ async function exportSequence(kind) {
     setBusy(false);
   }
 }
+/* ---------- MP4（H.264）書き出し：WebCodecs + mp4-muxer ---------- */
+async function exportMp4() {
+  if (!('VideoEncoder' in window)) {
+    setStatus('このブラウザは MP4 書き出しに未対応です（Chrome / Edge / Safari の最新版で使えます）');
+    return;
+  }
+  const s = S();
+  const loops = Math.min(200, Math.max(1, Math.round(+$('#mp4Loops').value || 1)));
+  const n = frameCountOf(s), total = n * loops;
+  const W = s.w - (s.w % 2), H = s.h - (s.h % 2);     // H.264 は偶数サイズのみ
+  if (W < 2 || H < 2) return setStatus('MP4 には 2px 以上の大きさが必要です');
+  let mod;
+  try { mod = await import('./vendor/mp4-muxer.mjs'); }
+  catch (e) { return setStatus('MP4 用のライブラリを読み込めませんでした（ファイルを直接開いている場合は、サーバー経由か GitHub Pages で開いてください）'); }
+
+  const bitrate = Math.round(Math.min(80e6, Math.max(1e6, W * H * s.fps * +$('#mp4Quality').value)));
+  let config = null;
+  for (const codec of ['avc1.640034', 'avc1.4d0034', 'avc1.640028', 'avc1.42003e', 'avc1.42001f']) {
+    const cfg = { codec, width: W, height: H, bitrate, framerate: s.fps, avc: { format: 'avc' } };
+    try { const r = await VideoEncoder.isConfigSupported(cfg); if (r.supported) { config = cfg; break; } } catch (_) {}
+  }
+  if (!config) return setStatus(`${W}×${H} の MP4（H.264）には書き出せません。解像度を下げて試してください`);
+
+  const target = new mod.ArrayBufferTarget();
+  const muxer = new mod.Muxer({ target, video: { codec: 'avc', width: W, height: H, frameRate: s.fps }, fastStart: 'in-memory' });
+  let encErr = null;
+  const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { encErr = e; } });
+  enc.configure(config);
+
+  const bg = hex2rgb($('#mp4Bg').value);
+  const usPerFrame = 1e6 / s.fps;
+  const keyEvery = Math.max(1, Math.round(s.fps * 2));
+  cancelReq = false;
+  setBusy(true);
+  setProgress(0);
+  const t0 = performance.now();
+  try {
+    applyResolution(1);
+    for (let i = 0; i < total; i++) {
+      if (cancelReq || encErr) break;
+      const fi = i % n;
+      render(s.start + fi / s.fps, fi, 1 / s.fps, bg);
+      const init = { timestamp: Math.round(i * usPerFrame), duration: Math.round(usPerFrame) };
+      if (W !== canvas.width || H !== canvas.height) init.visibleRect = { x: 0, y: 0, width: W, height: H };
+      const frame = new VideoFrame(canvas, init);
+      enc.encode(frame, { keyFrame: i % keyEvery === 0 });
+      frame.close();
+      while (enc.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 4));
+      setProgress((i + 1) / total);
+      setStatus(`MP4 ${i + 1} / ${total}`);
+      if (i % 3 === 2) await new Promise(r => setTimeout(r, 0));
+    }
+    if (encErr) throw encErr;
+    if (cancelReq) { setStatus('中止しました'); return; }
+    setStatus('MP4 を仕上げ中…');
+    await enc.flush();
+    muxer.finalize();
+    const blob = new Blob([target.buffer], { type: 'video/mp4' });
+    const base = s.prefix.replace(/[_\-.\s]+$/, '') || 'movie';
+    download(blob, `${base}_${W}x${H}_${s.fps}fps.mp4`);
+    setStatus(`完了：MP4 ${total}フレーム・${(blob.size / 1048576).toFixed(1)}MB（${((performance.now() - t0) / 1000).toFixed(1)}秒）`);
+  } catch (e) {
+    setStatus('MP4 書き出しエラー: ' + (e.message || e));
+  } finally {
+    try { if (enc.state !== 'closed') enc.close(); } catch (_) {}
+    applyResolution();
+    setBusy(false);
+  }
+}
+$('#btnMp4').addEventListener('click', exportMp4);
 $('#btnStill').addEventListener('click', exportStill);
 $('#btnZip').addEventListener('click', () => exportSequence('zip'));
 $('#btnDir').addEventListener('click', () => exportSequence('dir'));
